@@ -197,7 +197,7 @@ public:
 
     bool enabled = false;                            // should DungeonScale make any changes to this map or its creatures?
 
-    std::vector<Creature*> allMapCreatures;          // all creatures in the map, active and non-active
+    std::vector<ObjectGuid> allMapCreatures;         // GUIDs of all creatures in the map, active and non-active (raw pointers dangle after despawn)
     std::vector<Player*> allMapPlayers;              // all players that are currently in the map
 
     bool combatLocked = false;                       // whether or not the map is combat locked
@@ -2014,7 +2014,7 @@ void AddCreatureToMapCreatureList(Creature* creature, bool addToCreatureList = t
     // add the creature to the map's creature list if configured to do so
     if (addToCreatureList && !isCreatureAlreadyInCreatureList)
     {
-        mapDSInfo->allMapCreatures.push_back(creature);
+        mapDSInfo->allMapCreatures.push_back(creature->GetGUID());
         creatureDSInfo->isInCreatureList = true;
         LOG_DEBUG("module.DungeonScale", "DungeonScale::AddCreatureToMapCreatureList: Creature {} ({}) | is #{} in the creature list.", creature->GetName(), creatureDSInfo->UnmodifiedLevel, mapDSInfo->allMapCreatures.size());
     }
@@ -2135,9 +2135,9 @@ void RemoveCreatureFromMapData(Creature* creature)
     // if the creature is in the all creature list, remove it
     if (mapDSInfo->allMapCreatures.size() > 0)
     {
-        for (std::vector<Creature*>::iterator creatureIteration = mapDSInfo->allMapCreatures.begin(); creatureIteration != mapDSInfo->allMapCreatures.end(); ++creatureIteration)
+        for (std::vector<ObjectGuid>::iterator creatureIteration = mapDSInfo->allMapCreatures.begin(); creatureIteration != mapDSInfo->allMapCreatures.end(); ++creatureIteration)
         {
-            if (*creatureIteration == creature)
+            if (*creatureIteration == creature->GetGUID())
             {
                 LOG_DEBUG("module.DungeonScale", "DungeonScale::RemoveCreatureFromMapData: Creature {} ({}) | is in the creature list and will be removed. There are {} creatures left.", creature->GetName(), creature->GetLevel(), mapDSInfo->allMapCreatures.size() - 1);
                 mapDSInfo->allMapCreatures.erase(creatureIteration);
@@ -4077,9 +4077,12 @@ class DungeonScale_AllMapScript : public AllMapScript
             }
 
             // see which existing creatures are active
-            for (std::vector<Creature*>::iterator creatureIterator = mapDSInfo->allMapCreatures.begin(); creatureIterator != mapDSInfo->allMapCreatures.end(); ++creatureIterator)
+            for (std::vector<ObjectGuid>::iterator creatureIterator = mapDSInfo->allMapCreatures.begin(); creatureIterator != mapDSInfo->allMapCreatures.end(); ++creatureIterator)
             {
-                AddCreatureToMapCreatureList(*creatureIterator, false, true);
+                // resolve the GUID to a live creature; skip stale entries (creature despawned/freed)
+                Creature* mapCreature = map->GetCreature(*creatureIterator);
+                if (mapCreature)
+                    AddCreatureToMapCreatureList(mapCreature, false, true);
             }
 
             // Notify players of the change
@@ -4175,9 +4178,12 @@ class DungeonScale_AllMapScript : public AllMapScript
             mapDSInfo->activeCreatureCount = 0;
 
             // see which existing creatures are active
-            for (std::vector<Creature*>::iterator creatureIterator = mapDSInfo->allMapCreatures.begin(); creatureIterator != mapDSInfo->allMapCreatures.end(); ++creatureIterator)
+            for (std::vector<ObjectGuid>::iterator creatureIterator = mapDSInfo->allMapCreatures.begin(); creatureIterator != mapDSInfo->allMapCreatures.end(); ++creatureIterator)
             {
-                AddCreatureToMapCreatureList(*creatureIterator, false, true);
+                // resolve the GUID to a live creature; skip stale entries (creature despawned/freed)
+                Creature* mapCreature = map->GetCreature(*creatureIterator);
+                if (mapCreature)
+                    AddCreatureToMapCreatureList(mapCreature, false, true);
             }
 
             // if the previous player count is the same as the new player count, update without force
