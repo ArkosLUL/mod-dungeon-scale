@@ -693,6 +693,19 @@ DungeonScale.ForcedID2=""
 DungeonScale.DisabledID="26499,27692,27755,27756,33062,33060,33109,30161,30248,35644,36558,36838,36839"
 
 ###################################################################################################
+#     DungeonScale.DisabledHealthID
+#        Disable health scaling on specific creatures. They keep their template health while mana,
+#        armor, damage and CC duration still scale. List every difficulty entry the creature has.
+#
+#        Example: DungeonScale.DisabledHealthID="33113,34003"
+#            33113,34003 = Ulduar Flame Leviathan (10, 25)
+#
+#        Default: Empty string, which disables the feature.
+###################################################################################################
+
+DungeonScale.DisabledHealthID=""
+
+###################################################################################################
 #
 # Reward Scaling
 #     DungeonScale.RewardScaling.Method

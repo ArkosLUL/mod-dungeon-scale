@@ -290,6 +290,7 @@ static std::list<uint32> spellIdsToNeverModify =
 std::string SPACER = "------------------------------------------------";
 
 static std::map<int, int> forcedCreatureIds;
+static std::list<uint32> disabledHealthCreatureIds;
 static std::list<uint32> disabledDungeonIds;
 
 static uint32 minPlayersNormal, minPlayersHeroic;
@@ -2664,6 +2665,7 @@ class DungeonScale_WorldScript : public WorldScript
     void SetInitialWorldSettings()
     {
         forcedCreatureIds.clear();
+        disabledHealthCreatureIds.clear();
         disabledDungeonIds.clear();
         dungeonOverrides.clear();
         bossOverrides.clear();
@@ -2677,6 +2679,8 @@ class DungeonScale_WorldScript : public WorldScript
         LoadForcedCreatureIdsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.ForcedID5", ""), 5);
         LoadForcedCreatureIdsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.ForcedID2", ""), 2);
         LoadForcedCreatureIdsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.DisabledID", ""), 0);
+
+        disabledHealthCreatureIds = ParseIntsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.DisabledHealthID", ""));
 
         // Disabled Dungeon IDs
         disabledDungeonIds = ParseIntsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.Disable.PerInstance", ""));
@@ -4580,9 +4584,14 @@ public:
             CreatureBaseStats const* origCreatureBaseStats = sObjectMgr->GetCreatureBaseStats(unmodifiedLevel, creatureTemplate->unit_class);
 
             // health
+            // the base value goes through UNIT_MOD_HEALTH rather than straight into the max, so a
+            // health percent aura the creature carries survives the reset instead of being dropped
+            // from the max and taken out of its current health later
             float currentHealthPercent = (float)creature->GetHealth() / (float)creature->GetMaxHealth();
-            creature->SetMaxHealth(origCreatureBaseStats->GenerateHealth(creatureTemplate));
-            creature->SetHealth((float)origCreatureBaseStats->GenerateHealth(creatureTemplate) * currentHealthPercent);
+            uint32 const baseHealth = origCreatureBaseStats->GenerateHealth(creatureTemplate);
+            creature->SetStatFlatModifier(UNIT_MOD_HEALTH, BASE_VALUE, (float)baseHealth);
+            creature->UpdateMaxHealth();
+            creature->SetHealth((float)creature->GetMaxHealth() * currentHealthPercent);
 
             // mana
             if (creature->getPowerType() == POWER_MANA && creature->GetPower(POWER_MANA) >= 0 && creature->GetMaxPower(POWER_MANA) > 0)
@@ -4851,6 +4860,17 @@ public:
             );
         }
 
+        if (isIntInList(disabledHealthCreatureIds, creatureTemplate->Entry))
+        {
+            healthMultiplier = 1.0f;
+
+            LOG_DEBUG("module.DungeonScale_StatGeneration", "DungeonScale_AllCreatureScript::ModifyCreatureAttributes: Creature {} ({}) | HealthMultiplier: ({}) - creature is in DisabledHealthID, health not scaled",
+                        creature->GetName(),
+                        creatureDSInfo->selectedLevel,
+                        healthMultiplier
+            );
+        }
+
         // set the non-level-scaled health multiplier on the creature's DS info
         creatureDSInfo->HealthMultiplier = healthMultiplier;
 
@@ -5108,6 +5128,7 @@ public:
         // adjust the current health as appropriate
         uint32 scaledCurHealth = 0;
         uint32 scaledCurPower = 0;
+        bool preserveHealthPct = true;
 
         // if this is a summon and it's a clone of its summoner, keep the health and mana values of the summon
         // only do this once, when `_isSummonCloneOfSummoner(creature)` returns true but !creatureDSInfo->isCloneOfSummoner is false
@@ -5119,6 +5140,7 @@ public:
         )
         {
             creatureDSInfo->isCloneOfSummoner = true;
+            preserveHealthPct = false;
             LOG_DEBUG("module.DungeonScale_StatGeneration", "DungeonScale_AllCreatureScript::ModifyCreatureAttributes: Creature {} ({}) | Summon is a clone of its summoner, keeping health and mana values.",
                         creature->GetName(),
                         creatureDSInfo->selectedLevel
@@ -5306,6 +5328,16 @@ public:
 
         // update all stats
         creature->UpdateAllStats();
+
+        // Health percent auras sit in UNIT_MOD_HEALTH's TOTAL_PCT, so prevMaxHealth carries them and
+        // newFinalHealth does not, and UpdateAllStats above puts them back on the max alone. Without
+        // this, a Flame Leviathan holding four +40% tower buffs keeps the health it was given against
+        // the bare base and his bar drops by the whole 1.4^4.
+        if (preserveHealthPct && prevHealth && prevMaxHealth && creature->IsAlive())
+        {
+            creature->SetHealth(std::max<uint32>(1, uint32(std::round(
+                float(prevHealth) / float(prevMaxHealth) * float(creature->GetMaxHealth())))));
+        }
 
         LOG_DEBUG("module.DungeonScale_StatGeneration", "DungeonScale_AllCreatureScript::ModifyCreatureAttributes: Creature {} ({}) | ---------- FINAL STATS ----------",
                     creature->GetName(),
