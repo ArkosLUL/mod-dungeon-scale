@@ -4680,6 +4680,8 @@ public:
         {
         case 37540: // The Skybreaker
         {
+            if (mapDSInfo->allMapPlayers.empty())
+                break;
             Player* firstPlayer = mapDSInfo->allMapPlayers[0];
             FactionTemplateEntry const* u_entry = sFactionTemplateStore.LookupEntry(firstPlayer->GetFaction());
             if (u_entry && u_entry->ourMask & FACTION_MASK_ALLIANCE)
@@ -4690,6 +4692,8 @@ public:
         }
         case 37215: // Orgrim's Hammer
         {
+            if (mapDSInfo->allMapPlayers.empty())
+                break;
             Player* firstPlayer = mapDSInfo->allMapPlayers[0];
             FactionTemplateEntry const* u_entry = sFactionTemplateStore.LookupEntry(firstPlayer->GetFaction());
             if (u_entry && u_entry->ourMask & FACTION_MASK_HORDE)
