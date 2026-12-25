@@ -292,6 +292,7 @@ std::string SPACER = "------------------------------------------------";
 static std::map<int, int> forcedCreatureIds;
 static std::list<uint32> disabledHealthCreatureIds;
 static std::list<uint32> disabledDungeonIds;
+static bool summonsMatchSummonerLevel = true;
 
 static uint32 minPlayersNormal, minPlayersHeroic;
 static std::map<uint32, uint8> minPlayersPerDungeonIdMap;
@@ -1858,7 +1859,7 @@ void AddCreatureToMapCreatureList(Creature* creature, bool addToCreatureList = t
                     }
                 }
                 // if the creature is not a trigger, match the summoner's level
-                else
+                else if (summonsMatchSummonerLevel)
                 {
                     // match the summoner's level
                     creatureDSInfo->UnmodifiedLevel = summonerDSInfo->UnmodifiedLevel;
@@ -2681,6 +2682,8 @@ class DungeonScale_WorldScript : public WorldScript
         LoadForcedCreatureIdsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.DisabledID", ""), 0);
 
         disabledHealthCreatureIds = ParseIntsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.DisabledHealthID", ""));
+
+        summonsMatchSummonerLevel = sConfigMgr->GetOption<bool>("DungeonScale.SummonsMatchSummonerLevel", true);
 
         // Disabled Dungeon IDs
         disabledDungeonIds = ParseIntsFromString(sConfigMgr->GetOption<std::string>("DungeonScale.Disable.PerInstance", ""));

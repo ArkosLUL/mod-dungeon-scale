@@ -706,6 +706,19 @@ DungeonScale.DisabledID="26499,27692,27755,27756,33062,33060,33109,30161,30248,3
 DungeonScale.DisabledHealthID=""
 
 ###################################################################################################
+#     DungeonScale.SummonsMatchSummonerLevel
+#        Give a creature summoned by another creature the level of its summoner, and with it that
+#        level's base health, mana, armor and damage. When disabled, summons keep their own level.
+#        A summon whose own level is outside the expected range of the map is then not scaled.
+#
+#        Example: the Lich King (level 83) summons Val'kyr Shadowguards (level 80)
+#
+#        Default: 1 (enabled)
+###################################################################################################
+
+DungeonScale.SummonsMatchSummonerLevel=1
+
+###################################################################################################
 #
 # Reward Scaling
 #     DungeonScale.RewardScaling.Method
